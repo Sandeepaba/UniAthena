@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>The Agent Loop: Drive It, Then Break It</title>
+    <script src="https://cdn.jsdelivr.net/npm/motion@11.11.17/dist/motion.js"></script>
+    <style>
+        :root {
+            --bg: #0d1224;
+            --card: #161d3a;
+            --fg: #eef1fb;
+            --mut: #9aa6cf;
+            --ac: #5ce1e6;
+            --am: #ffb547;
+            --ok: #5be39b;
+            --bad: #ff7a7a;
+            --ln: #2a3566
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: radial-gradient(circle at 25% 0, #1b2554, var(--bg) 60%);
+            color: var(--fg);
+            font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+            min-height: 100vh
+        }
+
+        main {
+            max-width: 1060px;
+            margin: 0 auto;
+            padding: 18px
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin: .1em 0
+        }
+
+        p {
+            margin: .3em 0
+        }
+
+        nav,
+        .row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap
+        }
+
+        nav {
+            margin: 12px 0
+        }
+
+        button {
+            font: inherit;
+            font-weight: 600;
+            color: var(--fg);
+            background: var(--card);
+            border: 2px solid var(--ln);
+            border-radius: 999px;
+            padding: 8px 16px;
+            cursor: pointer
+        }
+
+        button:hover {
+            border-color: var(--ac)
+        }
+
+        button:focus-visible {
+            outline: 3px solid var(--am);
+            outline-offset: 2px
+        }
+
+        button.on,
+        .go {
+            background: var(--ac);
+            color: #06202b;
+            border-color: var(--ac)
+        }
+
+        .g {
+            display: flex;
+            gap: 18px;
+            flex-wrap: wrap
+        }
+
+        .l {
+            flex: 1 1 340px;
+            max-width: 440px
+        }
+
+        .r {
+            flex: 2 1 340px
+        }
+
+        .stage {
+            position: relative
+        }
+
+        #ctr {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 46%;
+            text-align: center;
+            font-size: .85rem;
+            line-height: 1.3
+        }
+
+        #ctr h3 {
+            margin: 0;
+            font-size: 1.15rem;
+            color: var(--ac)
+        }
+
+        #ctr small {
+            color: var(--mut)
+        }
+
+        #ctr p {
+            color: var(--fg);
+            font-weight: 600
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 12px
+        }
+
+        .goal {
+            border-left: 4px solid var(--am)
+        }
+
+        #act {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-height: 50px
+        }
+
+        #act button {
+            border-radius: 10px;
+            text-align: left
+        }
+
+        .msg {
+            min-height: 3em;
+            margin: 8px 0
+        }
+
+        .bad {
+            color: var(--bad)
+        }
+
+        .good {
+            color: var(--ok)
+        }
+
+        #cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 8px;
+            min-height: 84px
+        }
+
+        .pc {
+            background: #0d1530;
+            border: 2px solid var(--ln);
+            border-radius: 10px;
+            padding: 8px;
+            font-size: .85rem
+        }
+
+        .pc b {
+            display: block
+        }
+
+        .pc span {
+            color: var(--mut)
+        }
+
+        .pc em {
+            display: block;
+            font-style: normal;
+            font-weight: 700;
+            color: var(--bad)
+        }
+
+        .pc.x {
+            opacity: .5
+        }
+
+        .pc.w {
+            border-color: var(--ok);
+            opacity: 1
+        }
+
+        .pc.w em {
+            color: var(--ok)
+        }
+
+        ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            max-height: 250px;
+            overflow: auto
+        }
+
+        li {
+            padding: 5px 10px;
+            border-left: 3px solid var(--ln);
+            margin: 5px 0;
+            font-size: .9rem
+        }
+
+        li.bad {
+            border-color: var(--bad);
+            color: var(--fg)
+        }
+
+        li.good {
+            border-color: var(--ok)
+        }
+
+        .bar {
+            height: 10px;
+            background: var(--ln);
+            border-radius: 5px;
+            overflow: hidden
+        }
+
+        .bar i {
+            display: block;
+            height: 100%;
+            width: 0;
+            background: linear-gradient(90deg, var(--ok), var(--am), var(--bad))
+        }
+
+        .pn {
+            display: none
+        }
+
+        .pn.show {
+            display: block
+        }
+
+        @media(prefers-reduced-motion:reduce) {
+            * {
+                animation: none !important;
+                transition: none !important
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>The Agent Loop</h1>
+        <p>Be the agent. Take one step, look at the result, choose the next step. Then break the loop on purpose.</p>
+        <nav id="tb"><button>1. Drive the loop</button><button>2. Break the agent</button><button>3. Why did it
+                stop?</button></nav>
+        <div class="g">
+            <div class="l">
+                <div class="stage"><svg id="sv" viewBox="0 0 400 400" width="100%" role="img"
+                        aria-label="Loop: Observe, Decide, Act, Check"></svg>
+                    <div id="ctr"></div>
+                </div>
+                <div id="act"></div>
+                <p class="msg" id="msg"></p>
+            </div>
+            <div class="r">
+                <div class="pn" id="p0">
+                    <div class="card goal"><small>Goal</small><br>Book a plumber to fix my leaking kitchen tap before
+                        Friday, for under $100.<br><b id="it"></b></div>
+                    <div class="card"><small>What the agent sees (plumbers are made-up examples)</small>
+                        <div id="cards"></div>
+                    </div>
+                    <div class="card">
+                        <ul id="lg"></ul>
+                    </div>
+                </div>
+                <div class="pn" id="p1">
+                    <div class="card">
+                        <h3>Pick a failure, then fix it</h3>
+                        <div class="row" id="db"><button data-k="a">No step limit</button><button data-k="b">Skip the
+                                check</button><button data-k="c">Trust a wrong result</button></div>
+                    </div>
+                    <div class="card">
+                        <div id="mt" hidden><small>Cost climbing</small>
+                            <div class="bar"><i></i></div>
+                        </div>
+                        <ul id="dl"></ul>
+                        <div id="fx"></div>
+                    </div>
+                </div>
+                <div class="pn" id="p2">
+                    <div class="card" id="qz"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <script>
+        const $ = s => document.querySelector(s), sleep = ms => new Promise(r => setTimeout(r, ms)), rm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+        const A = (e, o, p) => { if (window.Motion && !rm) return Motion.animate(e, o, p || {}); for (const k in o) e.style[k] = [].concat(o[k]).pop() };
+        const R = 130, C = 2 * Math.PI * R, L = [['Observe', '👁'], ['Decide', '🧠'], ['Act', '🔧'], ['Check', '✅']], P = j => [200 + R * Math.sin(j * Math.PI / 2), 200 - R * Math.cos(j * Math.PI / 2)];
+        $('#sv').innerHTML = `<circle cx="200" cy="200" r="${R}" fill="none" stroke="#2a3566" stroke-width="4" stroke-dasharray="3 9"/><circle id="tr" cx="200" cy="200" r="${R}" fill="none" stroke="#5ce1e6" stroke-width="6" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" transform="rotate(-90 200 200)"/>` + L.map((l, j) => `<g id="st${j}" style="transform-box:fill-box;transform-origin:center"><circle cx="${P(j)[0]}" cy="${P(j)[1]}" r="36" fill="#0d1224" stroke="#5ce1e6" stroke-width="3"/><text x="${P(j)[0]}" y="${P(j)[1]}" text-anchor="middle" font-size="20">${l[1]}</text><text x="${P(j)[0]}" y="${P(j)[1] + 20}" text-anchor="middle" fill="#eef1fb" font-size="11" font-weight="700">${l[0]}</text></g>`).join('') + '<g id="rb"><circle r="15" fill="#ffb547"/><circle cx="-5" cy="-3" r="2.6" fill="#0d1224"/><circle cx="5" cy="-3" r="2.6" fill="#0d1224"/><rect x="-6" y="4" width="12" height="2.4" rx="1.2" fill="#0d1224"/></g>';
+        let cur = 0, gen = 0, tok = 0;
+        function setAng(a) { const r = a * Math.PI / 180; $('#rb').style.transform = `translate(${200 + R * Math.sin(r)}px,${200 - R * Math.cos(r)}px)`; $('#tr').style.strokeDashoffset = C * (1 - (((a % 360) + 360) % 360) / 360) }
+        function mv(to, d = .7) { const t = tok, f = cur; return new Promise(res => { if (window.Motion && !rm) Motion.animate(f, to, { duration: d, ease: 'easeInOut', onUpdate: v => { if (t != tok) return; cur = v; setAng(v) }, onComplete: res }); else { cur = to; setAng(to); res() } }) }
+        const lit = j => [0, 1, 2, 3].forEach(k => { $('#st' + k).firstChild.style.fill = k == j ? '#1d4a63' : '#0d1224'; if (k == j) A($('#st' + k), { transform: ['scale(1.2)', 'scale(1)'] }, { duration: .4 }) });
+        const ctr = (h, q, t) => $('#ctr').innerHTML = h ? `<h3>${h}</h3><small>${q || ''}</small><p>${t || ''}</p>` : '';
+        const msg = (t, c) => { const m = $('#msg'); m.className = 'msg ' + (c || ''); m.textContent = t };
+        function add(ul, t, c) { const li = document.createElement('li'); li.className = c || ''; li.innerHTML = t; $(ul).append(li); $(ul).scrollTop = 1e5; A(li, { opacity: [0, 1], transform: ['translateX(-12px)', 'none'] }, { duration: .3 }) }
+        const shake = b => A(b, { transform: ['translateX(-6px)', 'translateX(6px)', 'none'] }, { duration: .3 });
+        function ask(o, a) { return new Promise(res => { $('#act').innerHTML = o.map((x, j) => `<button data-j="${j}">${x[0]}</button>`).join(''); $('#act').onclick = e => { const b = e.target.closest('button'); if (!b) return; const j = +b.dataset.j; if (j == a) { $('#act').innerHTML = ''; msg(''); res(j) } else { msg(o[j][1], 'bad'); shake(b) } } }) }
+        const cont = l => new Promise(r => { $('#act').innerHTML = `<button class="go">${l}</button>`; $('#act').onclick = e => { if (e.target.closest('button')) { $('#act').innerHTML = ''; r() } } });
+        // data
+        const PL = [['PipePro', 120, 4.9], ['BudgetBob', 60, 2.1], ['QuickFix', 90, 4.8], ['DripStop', 85, 4.6]];
+        function cards(s) { $('#cards').innerHTML = s ? PL.map((p, j) => { let c = '', t = '', fit = p[1] < 100 && p[2] >= 4; if (s >= 2 && !fit) { c = 'x'; t = p[1] >= 100 ? 'Over $100' : 'Poor reviews' } if (s >= 3 && j == 2) { c = 'x'; t = 'Fully booked' } if (s == 4 && j == 3) { c = 'w'; t = 'Booked Thursday · $85' } return `<div class="pc ${c}"><b>${p[0]}</b><span>$${p[1]} · ★${p[2]}</span><em>${t}</em></div>` }).join('') : '<small>Nothing yet.</small>';[...$('#cards').children].forEach((c, j) => A(c, { opacity: [0, 1], transform: ['translateY(10px)', 'none'] }, { duration: .35, delay: j * .08 })) }
+        const D = [['Nothing booked yet', 'Find plumbers nearby', 'Searches a local services site', 'Finds 4 plumbers. Goal not done.'], ['4 plumbers found', 'Keep only those under $100 with good reviews', 'Reads each plumber’s prices and reviews', '2 plumbers fit. Goal not done.'], ['2 plumbers fit', 'Book the best-reviewed one', 'Requests a Thursday slot', 'Fully booked. Goal not done.'], ['First choice is full', 'Try the second plumber', 'Requests a Thursday slot', 'Booked for Thursday, $85. Goal done.']];
+        const Q = [{ a: 0, o: [['Find plumbers nearby'], ['Book the first plumber you see', 'Nothing is known yet. Prices and reviews are unchecked.'], ['Declare the goal done', 'Nothing is booked yet.']] }, { a: 1, o: [['Pick the cheapest one', 'Cheapest is not the goal. It must be under $100 with good reviews.'], ['Keep only those under $100 with good reviews'], ['Book all four', 'The goal is one plumber.']] }, { a: 0, o: [['Book the best-reviewed one'], ['Pay for it right away', 'Not yet. A person should approve before paying.'], ['Search again from scratch', 'You already have 2 good options.']] }, { a: 2, o: [['Change the goal to next Tuesday', 'The plan can change. The goal cannot: still before Friday, under $100.'], ['Retry the full plumber again', 'It is full. Repeating a failed step makes no progress.'], ['Try the second plumber']] }];
+        const CK = it => it < 3 ? { a: 0, o: [['Not done yet'], ['Goal done', 'Not yet. Nothing is booked.']] } : { a: 1, o: [['Not done yet', 'It is booked for Thursday at $85, so the goal is met.'], ['Goal done']] };
+        // tab 1
+        async function play() {
+            const G = ++gen, W = async p => { const r = await p; if (G != gen) throw 0; return r };
+            try {
+                $('#lg').innerHTML = ''; cards(0); cur = 0; setAng(0);
+                for (let it = 0; it < 4; it++) {
+                    $('#it').textContent = `Iteration ${it + 1} of 4`; const b = it * 360, d = D[it], q = Q[it], k = CK(it);
+                    lit(0); await W(mv(b)); ctr('Observe', 'Where do things stand now?', d[0]); add('#lg', `<b>It. ${it + 1} · Observe</b>: ${d[0]}`); await W(sleep(1500));
+                    lit(1); await W(mv(b + 90)); ctr('Decide', 'What should the agent do next?'); await W(ask(q.o, q.a)); ctr('Decide', '', d[1]); add('#lg', `<b>Decide</b>: ${d[1]}`); await W(sleep(900));
+                    lit(2); await W(mv(b + 180)); ctr('Act', 'The agent uses a tool', d[2]); cards(it + 1); add('#lg', `<b>Act</b>: ${d[2]}`); await W(sleep(1900));
+                    lit(3); await W(mv(b + 270)); ctr('Check', 'Did that work? Am I finished?'); await W(ask(k.o, k.a)); ctr('Check', '', d[3]); add('#lg', `<b>Check</b>: ${d[3]}`, it == 3 ? 'good' : '');
+                    if (it < 3) { await W(cont('Next iteration')) }
+                }
+                lit(-1); ctr('Stop', 'Goal met', 'Loop ends. The agent tells you the booking details.'); add('#lg', '<b>Stop</b>: goal met, so the loop ends.', 'good'); msg('In iteration 4 the agent changed its plan (a different plumber), not its goal (before Friday, under $100).', 'good');
+                await W(cont('Next: break the agent')); tabs[1].click()
+            } catch (e) { }
+        }
+        // tab 2
+        const mk = (t, c, sp, m) => ({ t, c, sp, m }), A10 = [...Array(10)].map((_, n) => mk(`Step ${n + 1}: requests a Thursday slot from QuickFix → Fully booked`, '', 360, (n + 1) * 10));
+        const DM = {
+            a: { l: A10, e: 'Looping without progress: the same failed step again and again, and the cost keeps climbing.', fl: 'Add a step limit', f: [...[1, 2, 3, 4].map(n => mk(`Step ${n}: requests a Thursday slot → Fully booked`, '', 360, n * 10)), mk('Limit reached (4 steps). The agent stops and reports back to you.', 'good', 0, 40)], fe: 'A limit set in advance means it can never loop forever.' },
+            b: { l: [mk('Act: requests a Thursday slot', '', 90), mk('Result: booking failed', '', 90), mk('No check. Agent says: “Booked! Goal done.”', 'bad', 90)], e: 'Stopping too early: it said booked, but the booking failed.', fl: 'Turn the check on', f: [mk('Check: booking failed. Goal not done.', 'good', 90), mk('Decide: try the second plumber', 'good', 90), mk('Check: booked Thursday, $85. Goal done.', 'good', 90)], fe: 'Checking each result is what keeps the claim true.' },
+            c: { l: [mk('Act: reads QuickFix price as $90 (it is really $190)', 'bad', 90), mk('No check. Decide: book QuickFix', '', 90), mk('Books at $190, then plans around it', 'bad', 90)], e: 'Building on a wrong result: every later step rests on a mistake, and the budget is blown.', fl: 'Turn the check on', f: [mk('Check: price is $190, not under $100. Result rejected.', 'good', 90), mk('Decide: re-read prices', 'good', 90), mk('Check: QuickFix is $90. Safe to continue.', 'good', 90)], fe: 'A proper check catches the mistake before it spreads.' }
+        };
+        async function runL(ls, G) { for (const l of ls) { if (G != gen) return 0; add('#dl', l.t, l.c); if (l.m != null) $('#mt i').style.width = l.m + '%'; if (l.sp) await mv(cur + l.sp, l.sp > 90 ? .7 : .5); await sleep(450) } return G == gen }
+        $('#db').onclick = async e => {
+            const k = e.target.dataset.k; if (!k) return; const d = DM[k], G = ++gen; $('#dl').innerHTML = ''; $('#fx').innerHTML = ''; msg(''); $('#mt').hidden = k != 'a'; $('#mt i').style.width = '0'; ctr('Running', '', e.target.textContent);
+            if (!await runL(d.l, G)) return; msg(d.e, 'bad'); $('#fx').innerHTML = `<button class="go">${d.fl}</button>`;
+            $('#fx').firstChild.onclick = async () => { const G2 = ++gen; $('#dl').innerHTML = ''; $('#fx').innerHTML = ''; $('#mt i').style.width = '0'; msg(''); if (await runL(d.f, G2)) msg(d.fe, 'good') }
+        };
+        // tab 3
+        function quiz(el, Qs) {
+            let q = 0, s = 0; const r = () => {
+                if (q == Qs.length) { el.innerHTML = `<h3>Score: ${s} of ${Qs.length}</h3><p>A well-built agent stops when the goal is done, when it needs a person, when it cannot go on, or when it hits a limit.</p>`; return } const o = Qs[q]; el.innerHTML = `<h3>${q + 1}. ${o.q}</h3><small>Why does the loop stop?</small>` + o.o.map((t, j) => `<button data-j="${j}" style="display:block;width:100%;text-align:left;margin:6px 0;border-radius:10px">${t}</button>`).join('') + '<p class="msg"></p>'; A(el, { opacity: [0, 1] }, { duration: .3 });
+                el.onclick = e => { const b = e.target.closest('[data-j]'); if (!b || el.dataset.l == q) return; el.dataset.l = q; const g = +b.dataset.j == o.a; s += g; b.style.borderColor = g ? 'var(--ok)' : 'var(--bad)'; const m = el.querySelector('.msg'); m.innerHTML = (g ? 'Correct. ' : 'Not quite. ') + o.w + '<br><br><button id="qn" class="go">Next</button>'; el.querySelector('#qn').onclick = () => { q++; r() } }
+            }; r()
+        }
+        const RS = ['The goal is done', 'It needs a person', 'It cannot go on', 'It hits a limit'];
+        const tabs = [...$('#tb').children], pn = [0, 1, 2].map(i => $('#p' + i));
+        tabs.forEach((b, i) => b.onclick = () => {
+            gen++; tok++; tabs.forEach((t, j) => t.classList.toggle('on', i == j)); pn.forEach((p, j) => p.classList.toggle('show', i == j)); A(pn[i], { opacity: [0, 1], transform: ['translateY(10px)', 'none'] }, { duration: .3 }); $('#act').innerHTML = ''; msg(''); lit(-1); cur = 0; setAng(0);
+            if (i == 0) play(); if (i == 1) { ctr('Break it', 'Pick a failure', 'See what goes wrong, then fix it.'); $('#dl').innerHTML = ''; $('#fx').innerHTML = ''; $('#mt').hidden = 1 }
+            if (i == 2) { ctr('Stop', 'Four reasons', 'Which one is it?'); quiz($('#qz'), [{ q: 'The agent is about to pay for the booking.', o: RS, a: 1, w: 'Before paying, or when unsure, it hands over to a person.' }, { q: 'A tool fails and no plumber costs under $100.', o: RS, a: 2, w: 'It reports back instead of guessing.' }, { q: 'The agent has used its maximum number of steps.', o: RS, a: 3, w: 'Limits on steps, time or cost are set in advance.' }, { q: 'QuickFix is booked for Thursday at $85.', o: RS, a: 0, w: 'The goal is met, so the loop ends.' }]) }
+        });
+        setAng(0); tabs[0].click();
+    </script>
+</body>
+
+</html>

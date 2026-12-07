@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Fire Extinguishers: Live Fire Lesson</title>
+    <script src="https://cdn.jsdelivr.net/npm/motion@11.11.17/dist/motion.js"></script>
+    <style>
+        * {
+            box-sizing: border-box
+        }
+
+        html,
+        body {
+            margin: 0;
+            height: 100%;
+            overflow: hidden;
+            background: #0e1020;
+            color: #f3f0ea;
+            font: 16px/1.45 "Trebuchet MS", system-ui, sans-serif
+        }
+
+        canvas {
+            position: fixed;
+            inset: 0;
+            touch-action: none;
+            cursor: crosshair
+        }
+
+        #ui {
+            position: fixed;
+            inset: 0;
+            pointer-events: none
+        }
+
+        #ui>* {
+            pointer-events: auto
+        }
+
+        #top {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 14px 18px;
+            background: linear-gradient(#0e1020ee, #0e102000)
+        }
+
+        #top b {
+            font-size: 1.15rem;
+            margin-right: 8px
+        }
+
+        .ch {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 8px
+        }
+
+        button {
+            font: inherit;
+            font-weight: 700;
+            color: #f3f0ea;
+            background: #1d2036;
+            border: 2px solid #3a3f66;
+            border-radius: 8px;
+            padding: 8px 14px;
+            cursor: pointer
+        }
+
+        button:hover {
+            border-color: #ffc20e
+        }
+
+        button:focus-visible {
+            outline: 3px solid #ffc20e;
+            outline-offset: 2px
+        }
+
+        .ch .d {
+            background: #12402b;
+            border-color: #2fbf7a
+        }
+
+        .ch .n {
+            background: #ffc20e;
+            color: #1a1400;
+            border-color: #ffc20e
+        }
+
+        #hint {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 14px;
+            text-align: center;
+            padding: 0 16px;
+            text-shadow: 0 2px 8px #000;
+            font-size: 1.05rem;
+            pointer-events: none
+        }
+
+        #rack {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 60px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            padding: 0 10px
+        }
+
+        #rack button {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            width: 190px;
+            text-align: left;
+            padding: 10px 12px
+        }
+
+        #rack i {
+            display: block;
+            width: 100%;
+            height: 10px;
+            border-radius: 5px;
+            margin-bottom: 6px
+        }
+
+        #rack small {
+            font-weight: 400;
+            color: #b9bdd6
+        }
+
+        #panel {
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: min(92vw, 540px);
+            background: #12142acc;
+            backdrop-filter: blur(6px);
+            border: 1px solid #3a3f66;
+            border-radius: 14px;
+            padding: 22px
+        }
+
+        #panel[hidden],
+        #rack[hidden] {
+            display: none
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            line-height: 1.05;
+            margin: 0 0 10px
+        }
+
+        h2 {
+            margin: 0 0 8px
+        }
+
+        li {
+            margin: 4px 0
+        }
+
+        ul {
+            padding-left: 20px;
+            margin: 8px 0
+        }
+
+        .go {
+            background: #ffc20e;
+            color: #1a1400;
+            border-color: #ffc20e
+        }
+    </style>
+</head>
+
+<body><canvas id="c"></canvas>
+    <div id="ui">
+        <div id="top"></div>
+        <div id="rack" hidden></div>
+        <div id="panel"></div>
+        <div id="hint"></div>
+    </div>
+    <script>
+        const A = (e, o, p) => { if (window.Motion) return Motion.animate(e, o, p || {}); for (const k in o) e.style[k] = [].concat(o[k]).pop() };
+        const rm = matchMedia('(prefers-reduced-motion:reduce)').matches, $ = s => document.querySelector(s);
+        const A2 = (a, b, fn, d = .6) => window.Motion && !rm ? Motion.animate(a, b, { duration: d, onUpdate: fn }) : fn(b);
+        const EX = [{ n: 'Water', l: 'Red', c: '#d6232a', s: '#5ab8ff', h: 'Cools the burning material', ok: 'A', no: 'EBF', u: 'wood, paper, cloth (Class A)', nv: 'electrical equipment, burning liquids or cooking oil' },
+        { n: 'Dry powder', l: 'Blue', c: '#2f6bff', s: '#e8f0ff', h: 'Smothers the fire and stops it burning', ok: 'ABCE', no: 'F', u: 'wood, paper, cloth (A), burning liquids (B), gases (C) and electrical equipment', nv: 'cooking oil fires' },
+        { n: 'Wet chemical', l: 'Yellow', c: '#ffc20e', s: '#fff2a0', h: 'Cools the oil and seals the surface', ok: 'FA', no: 'E', u: 'cooking oil and fat (F), wood, paper, cloth (A)', nv: 'electrical equipment' },
+        { n: 'CO2', l: 'Black', c: '#2a2a2e', s: '#ffffff', h: 'Pushes away oxygen; leaves no mess', ok: 'EB', no: 'F', u: 'electrical equipment and burning liquids (B)', nv: 'cooking oil fires' }];
+        const SC = [{ k: 'A', t: 'Paper burning in a bin (Class A)' }, { k: 'F', t: 'Cooking oil burning in a pan (Class F)' }, { k: 'E', t: 'An electrical appliance on fire' }, { k: 'B', t: 'A spill of burning liquid (Class B)' }];
+        const cv = $('#c'), g = cv.getContext('2d'), D = devicePixelRatio || 1;
+        let W, H, fx, by, fw, ex0, eby, nx, ny, i = 0, score = 0, tries = 0, S = 'intro', ex = null, ok = 0, heat = [1, 1, 1, 1, 1], pt = [], sp = [], spray = 0, tx = 0, ty = 0, step = 0, zoom = 1, pinOut = 0, needle = 0, flash = 0, shake = 0, sprayT = 0, flareT = 0, last = 0;
+        function geo() {
+            W = innerWidth; H = innerHeight; if (cv.width != W * D) { cv.width = W * D; cv.height = H * D; cv.style.width = W + 'px'; cv.style.height = H + 'px' }
+            const intro = S == 'intro'; fx = intro ? W / 2 : W * (W < 700 ? .68 : .66); by = intro ? H * .95 : H * .66; fw = intro ? Math.min(W * .6, 520) : Math.min(W * .3, 240); ex0 = W * (W < 700 ? .16 : .2); eby = H * .78; nx = ex0 + 110; ny = eby - 110
+        }
+        const hint = t => $('#hint').textContent = t;
+        function panel(h) { const p = $('#panel'); p.innerHTML = h; p.hidden = false; A(p, { opacity: [0, 1], transform: ['translate(-50%,-45%)', 'translate(-50%,-50%)'] }, { duration: .4 }) }
+        function chips() { const t = $('#top'); if (S == 'intro') { t.innerHTML = ''; return } t.innerHTML = `<b>Fire ${i + 1} of 4</b>${SC[i].t}` + (S == 'pick' ? '' : '<div class="ch">' + ['Check gauge', 'Step back', 'Pull pin', 'Aim · Squeeze · Sweep'].map((x, j) => `<button data-j="${j}" class="${j < step ? 'd' : j == step ? 'n' : ''}">${j < step ? '✓ ' : ''}${x}</button>`).join('') + '</div>') }
+        function mission(keep) {
+            if (!keep) tries = 0; S = 'pick'; ex = null; heat = [1, 1, 1, 1, 1]; pt = []; sp = []; spray = 0; step = 0; zoom = 1; pinOut = 0; needle = 0; flareT = 0; sprayT = 0; $('#panel').hidden = true; chips();
+            $('#rack').hidden = false; $('#rack').innerHTML = EX.map((e, j) => `<button data-j="${j}"><i style="background:${e.c}"></i>${e.l} · ${e.n}<small>${e.h}</small></button>`).join(''); hint('Read the fire. Which extinguisher do you grab?'); tx = fx; ty = by
+        }
+        function intro() { S = 'intro'; heat = [.9, .9, .9, .9, .9]; $('#rack').hidden = true; chips(); hint(''); panel('<h1>Right extinguisher. Right fire.</h1><p>Four fires. Four extinguishers. Pick wrong and you will watch the fire get worse. Pick right, then put it out with PASS: Pull, Aim, Squeeze, Sweep.</p><button class="go" data-a="start">Start the first fire</button>') }
+        function final() { S = 'intro'; heat = [.9, .9, .9, .9, .9]; chips(); panel(`<h2>${score} of 4 right first time</h2><ul><li>If the fire is spreading, or you are not sure, get out and call for help.</li><li>Match the extinguisher to the fire. Never use water on electrical equipment, burning liquids or cooking oil.</li><li>Never use powder or CO2 on cooking oil; use wet chemical.</li><li>Never hold a CO2 horn: it gets freezing cold.</li><li>Keep your exit behind you and stay 2 to 3 metres away.</li><li>Refill any extinguisher that has been used, even briefly.</li></ul><button class="go" data-a="start">Play again</button>`) }
+        $('#panel').onclick = e => { const a = e.target.dataset.a; if (!a) return; if (a == 'start') { i = 0; score = 0; mission() } else if (a == 'next') { i++; i > 3 ? final() : mission() } else if (a == 'retry') mission(1) };
+        $('#rack').onclick = e => { const b = e.target.closest('button'); if (!b) return; ex = EX[b.dataset.j]; const k = SC[i].k; ok = ex.ok.includes(k) ? 1 : ex.no.includes(k) ? -1 : 0; if (ok == 1 && !tries) score++; tries++; S = 'prep'; $('#rack').hidden = true; chips(); hint('Work through the steps in order. Tap the highlighted step.') };
+        $('#top').onclick = e => {
+            const b = e.target.closest('button'); if (!b || S != 'prep') return; const j = +b.dataset.j;
+            if (j != step) { A(b, { transform: ['translateX(-6px)', 'translateX(6px)', 'none'] }, { duration: .3 }); hint('Not yet. Follow the highlighted step.'); return }
+            if (j == 0) { A2(0, 1, v => needle = v); hint(`Label: ${ex.l}, ${ex.n}. Needle in the green. Is this right for this fire?`) }
+            if (j == 1) { A2(1, .85, v => zoom = v, .8); hint('Stand 2 to 3 metres back with your exit behind you.') }
+            if (j == 2) { A2(0, 1, v => pinOut = v, .5); S = 'fight'; hint((ex.n == 'CO2' ? 'Hold only the handle, never the horn. ' : '') + 'Press and hold on the BASE of the fire to squeeze. Sweep side to side.') }
+            step++; chips()
+        };
+        function pos(e) { const r = cv.getBoundingClientRect(); tx = ((e.clientX - r.left) - W / 2 * (1 - zoom)) / zoom; ty = ((e.clientY - r.top) - H / 2 * (1 - zoom)) / zoom }
+        cv.onpointerdown = e => { pos(e); if (S == 'fight') spray = 1 }; cv.onpointermove = pos; addEventListener('pointerup', () => spray = 0);
+        function zoneAt() { if (tx < fx - fw / 2 - 20 || tx > fx + fw / 2 + 20 || ty < by - 110 || ty > by + 40) return -1; return Math.max(0, Math.min(4, Math.floor((tx - (fx - fw / 2)) / (fw / 5)))) }
+        function fail(m) { S = 'fail'; spray = 0; panel(`<h2>${ok == -1 ? 'The fire flared up.' : 'Nothing happens.'}</h2><p>${m}</p><p><b>Golden rule:</b> if the fire is spreading, or you are not sure, get out and call for help.</p><button class="go" data-a="retry">Try again</button>`); chips() }
+        function win() { S = 'won'; spray = 0; setTimeout(() => { if (S == 'won') panel(`<h2>Fire out.</h2><p>${ex.n} is for ${ex.u}. Never use it on ${ex.nv}.</p><b>Afterwards</b><ul><li>Step back and watch that it does not flare up again.</li><li>Report the fire.</li><li>Get the extinguisher refilled, even if you used only some.</li></ul><button class="go" data-a="next">${i < 3 ? 'Next fire' : 'See your score'}</button>`) }, 900) }
+        function update(dt) {
+            geo(); if (flash > 0) flash -= dt * 1.5; if (shake > 0) shake -= dt * 2;
+            if (S == 'fight' && spray) {
+                sprayT += dt; const z = zoneAt();
+                if (z >= 0) for (let k = 0; k < 5; k++) { const w = k == z ? 1 : Math.abs(k - z) == 1 ? .35 : 0; if (!w) continue; if (ok == 1) heat[k] = Math.max(0, heat[k] - .6 * w * dt); else if (ok == -1) heat[k] = Math.min(1.9, heat[k] + 1.3 * w * dt) }
+                else if (ty < by - 110 && Math.abs(tx - fx) < fw) hint('Aim lower. The fuel is at the base.');
+                if (z >= 0 && ok == -1) { flareT += dt; flash = .6; shake = rm ? 0 : .6; if (flareT > 1) fail(`${ex.n} must never be used on ${SC[i].t.toLowerCase()}. It can make the fire worse.`) }
+                if (ok == 0 && sprayT > 2.5) fail(`${ex.n} is not listed for this fire. Check the label and class before you pull the pin.`)
+            }
+            if (S == 'fight' && heat.every(h => h < .05)) win();
+            if (pt.length < 900) for (let z = 0; z < 5; z++) { const h = heat[z]; if (h < .04) continue; const q = h * 3 * dt * 60, c = Math.floor(q) + (Math.random() < q % 1 ? 1 : 0); for (let n = 0; n < c; n++) { const m = .5 + Math.random() * .6; pt.push({ x: fx - fw / 2 + (z + Math.random()) * fw / 5, y: by, vx: (Math.random() - .5) * 30, vy: -(60 + Math.random() * 130) * (.6 + h), l: m, m, r: 10 + h * 18 }) } }
+            for (const p of pt) { p.l -= dt; p.x += p.vx * dt; p.y += p.vy * dt } pt = pt.filter(p => p.l > 0);
+            if (S == 'fight' && spray && ex) for (let n = 0; n < 5; n++) { const dx = tx - nx, dy = ty - ny, d = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx) + (Math.random() - .5) * .12, s = d * 2.2; sp.push({ x: nx, y: ny, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: .45, m: .45, r: 3 + Math.random() * 4 }) }
+            for (const p of sp) { p.l -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += dt * 14; if (ex && ex.n == 'Water') p.vy += 220 * dt } sp = sp.filter(p => p.l > 0)
+        }
+        function draw() {
+            g.setTransform(D, 0, 0, D, 0, 0); const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#0e1020'); bg.addColorStop(1, '#241a36'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+            const sx = shake > 0 ? (Math.random() - .5) * shake * 20 : 0, sy = shake > 0 ? (Math.random() - .5) * shake * 20 : 0; g.setTransform(D * zoom, 0, 0, D * zoom, D * (W / 2 * (1 - zoom) + sx), D * (H / 2 * (1 - zoom) + sy));
+            g.fillStyle = '#08080f'; g.fillRect(-W, by + 8, W * 3, H); const tot = heat.reduce((a, b) => a + b, 0) / 5, gl = g.createRadialGradient(fx, by - 60, 10, fx, by - 60, 300); gl.addColorStop(0, `rgba(255,120,30,${Math.min(.5, tot * .3)})`); gl.addColorStop(1, 'rgba(255,120,30,0)'); g.fillStyle = gl; g.fillRect(0, 0, W, H);
+            if (S != 'intro') {
+                const k = SC[i].k; g.fillStyle = '#3b4056';
+                if (k == 'A') { g.beginPath(); g.moveTo(fx - fw / 2, by); g.lineTo(fx + fw / 2, by); g.lineTo(fx + fw / 2 - 14, by + 70); g.lineTo(fx - fw / 2 + 14, by + 70); g.fill() }
+                if (k == 'F') { g.fillRect(fx - fw / 2, by + 20, fw, 36); g.fillRect(fx + fw / 2, by + 30, 70, 8) }
+                if (k == 'E') { g.fillRect(fx - fw / 2, by - 10, fw, 70); g.fillStyle = '#14161f'; g.fillRect(fx - fw / 2 + 12, by, fw - 24, 40) }
+                if (k == 'B') { g.fillStyle = '#2a3a5a'; g.beginPath(); g.ellipse(fx, by + 30, fw * .6, 18, 0, 0, 7); g.fill() }
+                g.fillStyle = '#cfd5e6'; g.font = '600 14px system-ui'; g.textAlign = 'center'; g.fillText(SC[i].t, fx, by + 100);
+                const x = ex0, y = eby; g.fillStyle = ex ? ex.c : '#7a7f90'; g.beginPath(); g.roundRect(x - 26, y - 110, 52, 110, 10); g.fill(); g.fillStyle = '#fff9'; g.fillRect(x - 20, y - 70, 40, 22);
+                g.fillStyle = '#888'; g.fillRect(x - 10, y - 130, 20, 22); g.fillRect(x - 30, y - 136, 48, 8); g.fillStyle = '#eee'; g.beginPath(); g.arc(x, y - 98, 11, 0, 7); g.fill();
+                g.strokeStyle = needle > .5 ? '#1fa35f' : '#d6232a'; g.lineWidth = 2; const na = -2.4 + needle * 1.5; g.beginPath(); g.moveTo(x, y - 98); g.lineTo(x + Math.cos(na) * 9, y - 98 + Math.sin(na) * 9); g.stroke();
+                g.globalAlpha = 1 - pinOut; g.fillStyle = '#ffc20e'; g.beginPath(); g.arc(x + 20 - pinOut * 30, y - 142 - pinOut * 60, 5, 0, 7); g.fill(); g.globalAlpha = 1;
+                g.strokeStyle = '#555'; g.lineWidth = 6; g.beginPath(); g.moveTo(x + 8, y - 128); g.quadraticCurveTo(x + 60, y - 170, nx - 20, ny); g.stroke();
+                g.save(); g.translate(nx, ny); g.rotate(S == 'fight' ? Math.atan2(ty - ny, tx - nx) : -.1); g.fillStyle = '#777'; g.fillRect(-20, -4, 34, 8); g.restore()
+            }
+            g.globalCompositeOperation = 'lighter'; for (const p of pt) { const a = p.l / p.m; g.fillStyle = `rgba(255,${60 + a * 160 | 0},${a * 50 | 0},${.18 + a * .25})`; g.beginPath(); g.arc(p.x, p.y, p.r * (.3 + a), 0, 7); g.fill() } g.globalCompositeOperation = 'source-over';
+            if (ex) for (const p of sp) { g.globalAlpha = Math.max(0, p.l / p.m) * .55; g.fillStyle = ex.s; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill() } g.globalAlpha = 1;
+            if (S == 'fight') { g.strokeStyle = '#ffffff55'; g.setLineDash([6, 6]); g.strokeRect(fx - fw / 2 - 10, by - 24, fw + 20, 50); g.beginPath(); g.arc(tx, ty, 16, 0, 7); g.stroke(); g.setLineDash([]) }
+            g.setTransform(D, 0, 0, D, 0, 0); if (flash > 0) { g.fillStyle = `rgba(255,235,190,${flash * .45})`; g.fillRect(0, 0, W, H) }
+        }
+        function loop(t) { const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; update(dt); draw(); requestAnimationFrame(loop) }
+        geo(); intro(); requestAnimationFrame(loop);
+    </script>
+</body>
+
+</html>
